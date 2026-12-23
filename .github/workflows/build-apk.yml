@@ -17,14 +17,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure pre-installed Android SDK (API 37)
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_DIR/cmdline-tools"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -s android-37.0 "$SDK_DIR/platforms/android-37"
+            echo "Created symlink android-37 -> android-37.0"
+          fi
+          if [ -d "$SDK_DIR/platforms/android-37" ] && [ ! -e "$SDK_DIR/platforms/android-37.0" ]; then
+            ln -s android-37 "$SDK_DIR/platforms/android-37.0"
+            echo "Created symlink android-37.0 -> android-37"
+          fi
+          echo "Installed platforms:"
+          ls -la "$SDK_DIR/platforms" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

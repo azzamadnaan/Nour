@@ -775,4 +775,44 @@ object ForcedAlignerEngine {
             )
         }
     }
+
+    /**
+     * Tarteel-style low-latency rolling cursor matcher supporting live partial-word prefixes
+     * (e.g., typing or speaking the first 1-2 letters of a word immediately snaps the cursor).
+     */
+    fun computeResponsiveCursor(
+        expectedUthmaniText: String,
+        partialSpokenText: String
+    ): Int {
+        val expWords = ArabicPhoneticNormalizer.splitWords(expectedUthmaniText)
+        val spkWords = ArabicPhoneticNormalizer.splitWords(partialSpokenText)
+        if (expWords.isEmpty() || spkWords.isEmpty()) return 0
+
+        val expKeys = expWords.map { ArabicPhoneticNormalizer.canonicalUthmaniKey(it) }
+        val spkKeys = spkWords.map { ArabicPhoneticNormalizer.canonicalUthmaniKey(it) }
+
+        var expIdx = 0
+        for (sIdx in spkKeys.indices) {
+            val spk = spkKeys[sIdx]
+            if (expIdx >= expKeys.size) break
+            val isLastWord = sIdx == spkKeys.lastIndex
+            // Look ahead up to 2 words for skipped words or fast Hadr reading
+            val windowEnd = min(expKeys.size, expIdx + 3)
+            var matchedAt = -1
+            for (cand in expIdx until windowEnd) {
+                val target = expKeys[cand]
+                val exactMatch = target == spk
+                val prefixMatch = isLastWord && spk.isNotEmpty() && target.startsWith(spk)
+                val closeDist = !isLastWord && spk.length >= 2 && normalizedCharDistance(target, spk) <= 1
+                if (exactMatch || prefixMatch || closeDist) {
+                    matchedAt = cand
+                    break
+                }
+            }
+            if (matchedAt >= 0) {
+                expIdx = if (isLastWord) matchedAt else matchedAt + 1
+            }
+        }
+        return expIdx.coerceIn(0, expWords.lastIndex)
+    }
 }

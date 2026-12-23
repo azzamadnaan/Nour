@@ -3,6 +3,8 @@ package com.example.data.local
 import android.content.Context
 import android.net.Uri
 import com.example.engine.LocalQuranModelManager
+import com.example.engine.TarteelModelCatalog
+import com.example.engine.TarteelModelDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -13,6 +15,7 @@ class QuranRepository(
 ) {
     private val mushafDownloader = QuranMushafDownloader(dao)
     val modelManager = LocalQuranModelManager(context)
+    val tarteelDownloader = TarteelModelDownloader(context)
 
     val allSurahs: Flow<List<SurahEntity>> = dao.observeAllSurahs()
     val totalAyahCount: Flow<Int> = dao.observeTotalAyahCount()
@@ -74,6 +77,30 @@ class QuranRepository(
         onProgress: (Float) -> Unit
     ): Result<OfflineModelEntity> {
         val result = modelManager.importModelFromUri(model.modelId, uri, onProgress)
+        return result.map { info ->
+            val updated = model.copy(
+                localFilePath = info.filePath,
+                actualSizeBytes = info.sizeBytes,
+                sha256Prefix = info.sha256Prefix,
+                status = OfflineModelEntity.STATUS_READY
+            )
+            dao.upsertModel(updated)
+            updated
+        }
+    }
+
+    suspend fun downloadTarteelModelFromHuggingFace(
+        model: OfflineModelEntity,
+        onProgress: (Float, String) -> Unit
+    ): Result<OfflineModelEntity> {
+        val source = TarteelModelCatalog.DIRECT_SOURCES[model.modelId]
+            ?: return Result.failure(IllegalArgumentException("لا يوجد رابط تنزيل مباشر لهذا النموذج — استخدم الاستيراد المحلي."))
+        val result = tarteelDownloader.downloadFile(
+            modelId = model.modelId,
+            url = source.directUrl,
+            fileName = source.fileName,
+            onProgress = onProgress
+        )
         return result.map { info ->
             val updated = model.copy(
                 localFilePath = info.filePath,

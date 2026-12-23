@@ -307,6 +307,29 @@ class MuqriViewModel(
 
     fun updateTestTranscript(text: String) {
         _studioState.value = _studioState.value.copy(testTranscriptInput = text)
+        val currentAyah = currentSurahAyahs.value.firstOrNull { it.ayahNumber == _studioState.value.selectedAyahNumber }
+        if (currentAyah != null && text.isNotBlank()) {
+            val fastCursor = ForcedAlignerEngine.computeResponsiveCursor(currentAyah.textUthmani, text)
+            val liveResult = ForcedAlignerEngine.alignAyah(
+                expectedUthmaniText = currentAyah.textUthmani,
+                recitedText = text,
+                isSpeechActive = true,
+                previousCursorIndex = _studioState.value.rollingCursorWordIndex,
+                currentSurahNumber = currentAyah.surahNumber,
+                currentAyahNumber = currentAyah.ayahNumber,
+                auxiliaryTajweed = _studioState.value.lastAuxiliaryTajweed
+            )
+            _studioState.value = _studioState.value.copy(
+                rollingCursorWordIndex = fastCursor,
+                lastAlignment = liveResult,
+                isErrorBanner = false
+            )
+        } else if (text.isBlank()) {
+            _studioState.value = _studioState.value.copy(
+                rollingCursorWordIndex = 0,
+                lastAlignment = null
+            )
+        }
     }
 
     fun inspectWord(rawWord: String, wordIndex: Int, errorNote: String? = null) {
@@ -678,6 +701,29 @@ class MuqriViewModel(
                 _modelImport.value = DownloadProgressState(false, 1f, "تم تفعيل ${updated.displayName} أوفلاين (SHA: ${updated.sha256Prefix}).", model.modelId)
             }.onFailure { err ->
                 _modelImport.value = DownloadProgressState(false, 0f, err.localizedMessage ?: "تعذّر الاستيراد.", model.modelId)
+            }
+        }
+    }
+
+    fun downloadTarteelModel(model: OfflineModelEntity) {
+        if (_modelImport.value.active) return
+        viewModelScope.launch {
+            _modelImport.value = DownloadProgressState(true, 0.05f, "الاتصال بمستودع Tarteel AI على HuggingFace...", model.modelId)
+            val res = repository.downloadTarteelModelFromHuggingFace(model) { p, msg ->
+                _modelImport.value = DownloadProgressState(true, p, msg, model.modelId)
+            }
+            res.onSuccess { updated ->
+                _modelImport.value = DownloadProgressState(
+                    false, 1f,
+                    "تم حفظ ${updated.displayName} أوفلاين بنجاح (SHA: ${updated.sha256Prefix}).",
+                    model.modelId
+                )
+            }.onFailure { err ->
+                _modelImport.value = DownloadProgressState(
+                    false, 0f,
+                    err.localizedMessage ?: "تعذّر التحميل المباشر — جرّب الاستيراد المحلي.",
+                    model.modelId
+                )
             }
         }
     }

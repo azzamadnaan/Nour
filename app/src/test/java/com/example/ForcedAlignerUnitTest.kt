@@ -256,6 +256,30 @@ class ForcedAlignerUnitTest {
         assertFalse(breath.isSpeechActive)
         assertEquals(VadState.BREATH_OR_NOISE, breath.stateOrDefault())
     }
+
+    @Test
+    fun `responsive cursor snaps immediately on partial arabic prefix`() {
+        val cursor1 = ForcedAlignerEngine.computeResponsiveCursor(
+            expectedUthmaniText = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+            partialSpokenText = "بسم الله الرح"
+        )
+        assertEquals(2, cursor1)
+
+        val cursor2 = ForcedAlignerEngine.computeResponsiveCursor(
+            expectedUthmaniText = "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ",
+            partialSpokenText = "الحمد لله رب الع"
+        )
+        assertEquals(3, cursor2)
+    }
+
+    @Test
+    fun `whisper 80-mel extractor outputs valid finite spectrogram matching tarteel spec`() {
+        val pcm = FloatArray(16_000) { i -> (0.25 * sin(2.0 * PI * 320.0 * i / 16_000.0)).toFloat() }
+        val mel = com.example.engine.WhisperMelExtractor.extractLogMel(pcm)
+        assertEquals(80, mel.size)
+        assertTrue("Expected ~98 frames for 1s audio", mel[0].size in 90..105)
+        assertTrue("All mel bins must be finite", mel[0].all { it.isFinite() })
+    }
 }
 
 private fun com.example.audio.AudioTelemetryState.stateOrDefault(): VadState = vadState

@@ -257,9 +257,12 @@ fun PacksScreen(
                 }
 
                 items(models, key = { it.modelId }) { model ->
+                    val hasDirectUrl = com.example.engine.TarteelModelCatalog.DIRECT_SOURCES.containsKey(model.modelId)
                     OfflineModelCard(
                         model = model,
                         readyColor = grading.correct,
+                        hasDirectDownload = hasDirectUrl,
+                        onDirectDownloadClick = { viewModel.downloadTarteelModel(model) },
                         onImportClick = {
                             pendingModel = model
                             modelPicker.launch(arrayOf("*/*"))
@@ -381,6 +384,8 @@ private fun ReciterPackCard(
 private fun OfflineModelCard(
     model: OfflineModelEntity,
     readyColor: androidx.compose.ui.graphics.Color,
+    hasDirectDownload: Boolean,
+    onDirectDownloadClick: () -> Unit,
     onImportClick: () -> Unit,
     onRemoveClick: () -> Unit
 ) {
@@ -447,7 +452,7 @@ private fun OfflineModelCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Rounded.Verified, contentDescription = null, tint = readyColor, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "جاهز أوفلاين • ${model.actualSizeBytes / (1024 * 1024)} MB • SHA:${model.sha256Prefix}",
+                            text = "جاهز أوفلاين • ${model.actualSizeBytes / 1024} KB • SHA:${model.sha256Prefix}",
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 11.sp,
                             color = readyColor
@@ -458,6 +463,17 @@ private fun OfflineModelCard(
                     }
                 }
             } else {
+                if (hasDirectDownload) {
+                    Button(
+                        onClick = onDirectDownloadClick,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("تحميل مباشر من HuggingFace (Tarteel AI)")
+                    }
+                }
                 OutlinedButton(
                     onClick = onImportClick,
                     shape = RoundedCornerShape(12.dp),
@@ -465,7 +481,7 @@ private fun OfflineModelCard(
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("استيراد ملف النموذج محلياً (.bin / .onnx / .gguf)")
+                    Text("استيراد ملف النموذج محلياً (.bin / .onnx / .safetensors)")
                 }
             }
         }
