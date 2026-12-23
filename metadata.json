@@ -1,0 +1,6 @@
+{
+  "name": "نور",
+  "description": "نور — محرك تسميع وتلاوة قرآني متقدّم أوفلاين مع فحص الحروف وعلامات الإعراب الأصلية وخلفيات الجوامع وتغيير الأيقونة والثيمات ومحاكي المعاينة وبناء APK عبر GitHub",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
